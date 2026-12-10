@@ -1,0 +1,14 @@
+# Step 2.5 - OIDC discovery provider (Deployment + Route) - publishes JWKS so external systems can verify JWT-SVIDs
+# All operand CRs are cluster-scoped singletons and MUST be named "cluster".
+---
+apiVersion: operator.openshift.io/v1alpha1
+kind: SpireOIDCDiscoveryProvider
+metadata:
+  name: cluster
+spec:
+  logLevel: info
+  logFormat: text
+  csiDriverName: csi.spiffe.io
+  jwtIssuer: https://oidc-discovery.apps.epyc-ocp.laukaz.org
+  replicaCount: 1
+  managedRoute: "true"

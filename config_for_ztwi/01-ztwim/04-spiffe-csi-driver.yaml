@@ -1,0 +1,10 @@
+# Step 2.4 - SPIFFE CSI driver (DaemonSet spire-spiffe-csi-driver) - mounts the Workload API socket into pods
+# All operand CRs are cluster-scoped singletons and MUST be named "cluster".
+---
+apiVersion: operator.openshift.io/v1alpha1
+kind: SpiffeCSIDriver
+metadata:
+  name: cluster
+spec:
+  agentSocketPath: /run/spire/agent-sockets
+  pluginName: csi.spiffe.io

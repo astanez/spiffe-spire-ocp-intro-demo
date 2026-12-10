@@ -1,0 +1,64 @@
+# SPIRE demo, part 2: the backend. mTLS only, and only the frontend's SPIFFE ID is allowed.
+---
+apiVersion: v1
+kind: Service
+metadata: { name: backend, namespace: spire-demo }
+spec:
+  selector: { app: backend }
+  ports: [{ name: https, port: 8443, targetPort: 8443 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: spire-demo
+spec:
+  replicas: 1
+  strategy: { type: Recreate }   # node is at its pod limit: free the old pod's slot first
+  selector:
+    matchLabels: { app: backend }
+  template:
+    metadata:
+      labels:
+        app: backend
+        spire-demo/identity: enabled          # <- the ClusterSPIFFEID rule matches this label
+    spec:
+      serviceAccountName: backend             # <- becomes .../sa/backend
+      enableServiceLinks: false               # no automatic <SERVICE>_PORT env vars
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        # Sidecar: fetches the badge from the SPIRE agent and keeps it fresh in /certs
+        - name: spiffe-helper
+          image: ghcr.io/spiffe/spiffe-helper:0.12.1
+          args: ["-config", "/app/spiffe-helper.conf"]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+          volumeMounts:
+            - { name: spiffe-workload-api, mountPath: /spiffe-workload-api, readOnly: true }
+            - { name: certs, mountPath: /certs }
+            - { name: app, mountPath: /app, readOnly: true }
+        - name: app
+          image: registry.access.redhat.com/ubi9/python-312:latest
+          command: ["python", "-u", "/app/backend.py"]
+          env:
+            - name: ALLOWED_SPIFFE_IDS                 # <- authorization by identity, not by IP
+              value: "spiffe://epyc-ocp.laukaz.org/ns/spire-demo/sa/frontend"
+            - { name: POD_NAME, valueFrom: { fieldRef: { fieldPath: metadata.name } } }        # for /whoami
+            - { name: POD_UID, valueFrom: { fieldRef: { fieldPath: metadata.uid } } }
+            - { name: SERVICE_ACCOUNT, valueFrom: { fieldRef: { fieldPath: spec.serviceAccountName } } }
+            - { name: NODE_NAME, valueFrom: { fieldRef: { fieldPath: spec.nodeName } } }
+          ports: [{ containerPort: 8443 }]
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+          volumeMounts:
+            - { name: certs, mountPath: /certs, readOnly: true }
+            - { name: app, mountPath: /app, readOnly: true }
+      volumes:
+        - name: spiffe-workload-api           # <- the SPIRE agent socket, mounted by the SPIFFE CSI driver
+          csi: { driver: csi.spiffe.io, readOnly: true }
+        - name: certs                         # <- badge + key live in memory only
+          emptyDir: { medium: Memory }
+        - name: app
+          configMap: { name: spire-demo-app }

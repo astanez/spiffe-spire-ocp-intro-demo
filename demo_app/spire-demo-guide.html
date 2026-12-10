@@ -1,0 +1,534 @@
+<title>SPIRE in 15 Minutes</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: badge hero with a three-step overview, then one band per step: the diagram on the left,
+   the numbered sub-steps on the right. "Next" walks through sub-steps and highlights the matching part. */
+:root {
+  --paper: #F2F5F8;
+  --surface: #FFFFFF;
+  --sunk: #E6EBF1;
+  --ink: #0F1B2B;
+  --muted: #56657A;
+  --line: #C9D2DD;
+  --verified: #0B8566;
+  --verified-bg: #DDF3EA;
+  --attest: #A96400;
+  --attest-bg: #FCEFD8;
+  --wire: #2C5FBF;
+  --wire-bg: #E1EAFA;
+  --badge-ink: #FFFFFF;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --body: "Atkinson Hyperlegible", "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0B121C; --surface: #121C29; --sunk: #1A2635; --ink: #E5ECF4; --muted: #9AA8BA; --line: #2B394A;
+    --verified: #3FCB9F; --verified-bg: #10322A; --attest: #EBA748; --attest-bg: #352710;
+    --wire: #78A6F2; --wire-bg: #172742; --badge-ink: #0B121C;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0B121C; --surface: #121C29; --sunk: #1A2635; --ink: #E5ECF4; --muted: #9AA8BA; --line: #2B394A;
+  --verified: #3FCB9F; --verified-bg: #10322A; --attest: #EBA748; --attest-bg: #352710;
+  --wire: #78A6F2; --wire-bg: #172742; --badge-ink: #0B121C;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.6 var(--body); }
+.gutter { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1160px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.1; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(36px, 5.6vw, 62px); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: clamp(26px, 3.2vw, 36px); font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 18px; font-weight: 700; }
+p { margin: 0; max-width: 66ch; }
+code, pre, .mono { font-family: var(--mono); }
+.eyebrow { font: 600 12px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+
+/* nav */
+nav.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--paper); border-bottom: 1px solid var(--line); }
+nav.top .wrap { display: flex; gap: 6px; overflow-x: auto; padding-block: 10px; scrollbar-width: none; align-items: center; }
+nav.top a { flex: none; font: 600 13px var(--mono); text-decoration: none; color: var(--muted); padding: 5px 11px; border-radius: 999px; }
+nav.top a:hover { color: var(--ink); }
+nav.top a.on { color: var(--badge-ink); background: var(--ink); }
+nav.top a:focus-visible { outline: 2px solid var(--wire); outline-offset: 2px; }
+nav.top .hint { margin-left: auto; flex: none; font: 12px var(--mono); color: var(--muted); }
+@media (max-width: 720px) { nav.top .hint { display: none; } }
+
+/* hero */
+.hero { padding-block: 44px 36px; }
+.hero .top { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 32px 48px; align-items: center; }
+.hero .lede { font-size: 20px; color: var(--muted); margin-top: 16px; }
+.hero .lede b { color: var(--ink); }
+.badge-art { width: 100%; max-width: 420px; justify-self: center; margin: 0; }
+.badge-art svg { width: 100%; height: auto; display: block; }
+@media (max-width: 860px) { .hero .top { grid-template-columns: 1fr; } }
+.overview { margin-top: 34px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.overview a { text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+              padding: 16px 18px; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 14px; align-items: center; }
+.overview a:hover { border-color: var(--ink); }
+.overview a:focus-visible { outline: 2px solid var(--wire); outline-offset: 2px; }
+.overview a span:last-child { grid-column: 2; color: var(--muted); font-size: 15px; }
+@media (max-width: 760px) { .overview { grid-template-columns: 1fr; } }
+.cast { margin-top: 26px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+.cast div { border-top: 3px solid var(--line); padding-top: 8px; }
+.cast b { display: block; font: 700 16px var(--display); }
+.cast span { font-size: 14.5px; color: var(--muted); }
+
+/* step bands */
+section.band { padding-block: 48px; border-top: 1px solid var(--line); }
+section.band.alt { background: var(--surface); }
+.bandhead { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 6px 20px; align-items: center; margin-bottom: 26px; }
+.disc { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font: 800 30px var(--display); color: var(--badge-ink); flex: none; }
+.overview .disc { width: 44px; height: 44px; font-size: 21px; grid-row: span 2; }
+.d1 { background: var(--attest); } .d2 { background: var(--verified); } .d3 { background: var(--wire); } .d0 { background: var(--ink); }
+.bandhead p { grid-column: 2; font-size: 19px; color: var(--muted); }
+@media (max-width: 560px) { .bandhead { grid-template-columns: 48px minmax(0, 1fr); } .bandhead .disc { width: 48px; height: 48px; font-size: 22px; } .bandhead p { grid-column: 1 / -1; } }
+
+.stage { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 28px 40px; align-items: start; }
+@media (max-width: 960px) { .stage { grid-template-columns: 1fr; } }
+.stage figure { margin: 0; display: grid; gap: 8px; position: sticky; top: 72px; min-width: 0; }
+@media (max-width: 960px) { .stage figure { position: static; } }
+.diagram { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+section.band.alt .diagram { background: var(--paper); }
+.diagram svg { display: block; width: 100%; min-width: 520px; height: auto; }
+figcaption { font-size: 14px; color: var(--muted); }
+
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.controls button { font: 600 14px var(--body); border-radius: 999px; padding: 7px 16px; cursor: pointer; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); }
+section.band.alt .controls button { background: var(--paper); }
+.controls button.next { background: var(--ink); border-color: var(--ink); color: var(--badge-ink); }
+.controls button:focus-visible { outline: 2px solid var(--wire); outline-offset: 2px; }
+.controls .pos { font: 600 13px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+ol.subs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+ol.subs > li { border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 4px 12px; cursor: pointer; transition: border-color .2s, background .2s; }
+ol.subs > li:focus-visible { outline: 2px solid var(--wire); outline-offset: 2px; }
+ol.subs > li .k { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font: 700 13px var(--mono); background: var(--sunk); color: var(--ink); grid-row: span 2; }
+ol.subs > li b { font-size: 17px; }
+ol.subs > li > div { min-width: 0; display: grid; gap: 8px; }
+ol.subs > li p { font-size: 16px; color: var(--muted); }
+ol.subs.focus > li { opacity: .5; }
+ol.subs.focus > li.on { opacity: 1; border-color: var(--ink); background: var(--surface); }
+section.band.alt ol.subs.focus > li.on { background: var(--paper); }
+ol.subs > li.on .k { background: var(--ink); color: var(--badge-ink); }
+.snip { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--sunk); font: 12.5px/1.55 var(--mono); overflow-x: auto; white-space: pre; }
+.snip .c { color: var(--muted); }
+.snip mark { background: var(--verified-bg); color: inherit; border-radius: 3px; padding: 0 2px; }
+.snip mark.a { background: var(--attest-bg); } .snip mark.w { background: var(--wire-bg); }
+.show { font-size: 14.5px; }
+.show::before { content: "Show "; font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.show code { font-size: 13px; background: var(--sunk); padding: 1px 5px; border-radius: 4px; }
+
+/* diagram focus */
+.diagram svg [data-sub] { transition: opacity .25s; }
+.diagram svg.focus [data-sub] { opacity: .14; }
+.diagram svg.focus [data-sub].on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .diagram svg [data-sub], ol.subs > li { transition: none; } }
+
+.take { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+.take div { padding: 16px 18px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); display: grid; gap: 6px; align-content: start; }
+.take b { font: 700 19px var(--display); }
+.take span { color: var(--muted); font-size: 16px; }
+.cmd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; background: var(--ink); color: var(--paper); border-radius: 10px; padding: 8px 8px 8px 14px; }
+.cmd code { font-size: 14px; overflow-x: auto; white-space: nowrap; }
+.cmd code::before { content: "$ "; opacity: .55; }
+button.copy { font: 600 12px var(--mono); border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button.copy:focus-visible { outline: 2px solid var(--wire); outline-offset: 2px; }
+.runlist { display: grid; gap: 10px; }
+footer { padding-block: 28px 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+
+/* svg */
+svg text { font-family: var(--body); fill: var(--ink); }
+svg .t { font-size: 14px; font-weight: 700; }
+svg .s { font-size: 12px; fill: var(--muted); }
+svg .m { font-family: var(--mono); font-size: 11.5px; }
+svg .lbl { font-size: 13px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
+svg .sub { font-family: var(--mono); font-size: 11.5px; text-anchor: middle; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
+section.band.alt svg .lbl, section.band.alt svg .sub { stroke: var(--paper); }
+svg .head { fill: var(--sunk); stroke: var(--line); }
+svg .life { stroke: var(--line); stroke-dasharray: 4 5; }
+svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.4; }
+section.band.alt svg .box { fill: var(--paper); }
+svg .fl { fill: none; stroke-width: 2.4; }
+svg .att { stroke: var(--attest); } svg .ver { stroke: var(--verified); } svg .wir { stroke: var(--wire); }
+svg .ah-att { fill: var(--attest); } svg .ah-ver { fill: var(--verified); } svg .ah-wir { fill: var(--wire); }
+svg .note-ok { fill: var(--verified-bg); stroke: var(--verified); }
+svg .hl-att { fill: var(--attest-bg); } svg .hl-ver { fill: var(--verified-bg); }
+</style>
+
+<nav class="top gutter" aria-label="Sections">
+  <div class="wrap">
+    <a href="#intro">Intro</a><a href="#step1">1 · Node</a><a href="#step2">2 · Frontend &amp; backend</a><a href="#step3">3 · mTLS</a><a href="#run">Run it</a>
+    <span class="hint">→ next · ← back · Esc show all</span>
+  </div>
+</nav>
+
+<header class="hero gutter" id="intro">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <div class="eyebrow">SPIRE on OpenShift · Zero Trust Workload Identity Manager</div>
+        <h1 style="margin-top:12px">Every workload gets an ID badge</h1>
+        <p class="lede">Apps usually prove who they are with passwords stored in secrets. SPIRE replaces them with a <b>badge</b>: the platform checks who a workload is, signs a badge that is valid for minutes, and renews it by itself. Both sides of every connection show their badge.</p>
+      </div>
+      <figure class="badge-art">
+        <svg viewBox="0 0 380 250" role="img" aria-label="An ID badge for the frontend: SPIFFE ID spiffe://epyc-ocp.laukaz.org/ns/spire-demo/sa/frontend, issued by the SPIRE Server CA, valid 10 minutes, stamped verified.">
+          <rect x="6" y="6" width="368" height="238" rx="18" class="box" style="stroke-width:2"/>
+          <rect x="160" y="16" width="60" height="10" rx="5" class="head"/>
+          <rect x="6" y="36" width="368" height="40" fill="var(--ink)"/>
+          <text x="24" y="62" style="fill:var(--badge-ink);font:800 16px var(--display)">SPIRE</text>
+          <text x="356" y="62" text-anchor="end" style="fill:var(--badge-ink);font:600 11px var(--mono);letter-spacing:.1em">X.509-SVID</text>
+          <rect x="24" y="96" width="54" height="42" rx="7" fill="var(--attest-bg)" stroke="var(--attest)"/>
+          <path d="M24 110 H78 M24 124 H78 M42 96 V138 M60 96 V138" stroke="var(--attest)" stroke-width="1.2" fill="none"/>
+          <text x="96" y="106" class="s" style="font-family:var(--mono);letter-spacing:.08em">HOLDER</text>
+          <text x="96" y="128" style="font:800 22px var(--display)">frontend</text>
+          <text x="24" y="166" class="s" style="font-family:var(--mono);letter-spacing:.08em">SPIFFE ID</text>
+          <text x="24" y="184" class="m">spiffe://epyc-ocp.laukaz.org</text>
+          <text x="24" y="200" class="m">/ns/spire-demo/sa/frontend</text>
+          <text x="24" y="226" class="s">Issued by SPIRE Server CA · valid 10 min</text>
+          <g transform="rotate(-14 312 182)">
+            <circle cx="312" cy="182" r="40" fill="none" stroke="var(--verified)" stroke-width="3"/>
+            <circle cx="312" cy="182" r="33" fill="none" stroke="var(--verified)" stroke-width="1"/>
+            <text x="312" y="179" text-anchor="middle" style="fill:var(--verified);font:800 13px var(--display);letter-spacing:.06em">VERIFIED</text>
+            <text x="312" y="195" text-anchor="middle" style="fill:var(--verified);font:600 9px var(--mono)">BY THE PLATFORM</text>
+          </g>
+        </svg>
+      </figure>
+    </div>
+    <div class="overview">
+      <a href="#step1"><span class="disc d1">1</span><b>Node attestation</b><span>The SPIRE agent on the node proves it is genuine.</span></a>
+      <a href="#step2"><span class="disc d2">2</span><b>Frontend &amp; backend</b><span>Configured the same way, each gets its own badge.</span></a>
+      <a href="#step3"><span class="disc d3">3</span><b>How mTLS is built</b><span>Both show their badge, both check, then talk encrypted.</span></a>
+    </div>
+    <div class="cast" aria-label="Who is who">
+      <div><b>SPIRE server</b><span>The badge office. Signs every badge.</span></div>
+      <div><b>SPIRE agent</b><span>A security desk on each node.</span></div>
+      <div><b>CSI driver</b><span>Brings the desk's socket into each pod.</span></div>
+      <div><b>SPIFFE ID</b><span>The name on the badge: <span class="mono" style="font-size:13px">…/ns/&lt;ns&gt;/sa/&lt;sa&gt;</span></span></div>
+      <div><b>SVID</b><span>The badge: a certificate, valid 10 minutes.</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- ============================================================ STEP 1 -->
+<section class="band alt gutter step" id="step1">
+  <div class="wrap">
+    <div class="bandhead">
+      <span class="disc d1" aria-hidden="true">1</span>
+      <h2>Node attestation</h2>
+      <p>Before anyone may hand out badges on a node, the desk on that node must prove it is genuine. Kubernetes vouches for it.</p>
+    </div>
+    <div class="stage">
+      <figure>
+        <div class="diagram">
+          <svg viewBox="0 0 570 310" role="img" aria-label="Sequence: Kubernetes gives the SPIRE agent a signed token. The agent shows it to the SPIRE server. The server asks Kubernetes whether it is real, Kubernetes confirms the spire-agent on node master-0, and the server gives the agent its ID.">
+            <defs><marker id="s1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah-att" d="M0,0 L10,5 L0,10 z"/></marker>
+                  <marker id="s1v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah-ver" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+            <g text-anchor="middle">
+              <rect x="20" y="10" width="140" height="40" rx="8" class="head"/><text x="90" y="35" class="t">Kubernetes</text>
+              <rect x="210" y="10" width="140" height="40" rx="8" class="head"/><text x="280" y="35" class="t">SPIRE agent</text>
+              <rect x="400" y="10" width="140" height="40" rx="8" class="head"/><text x="470" y="35" class="t">SPIRE server</text>
+            </g>
+            <line x1="90" y1="50" x2="90" y2="300" class="life"/><line x1="280" y1="50" x2="280" y2="300" class="life"/><line x1="470" y1="50" x2="470" y2="300" class="life"/>
+            <g data-sub="1"><path class="fl att" d="M90,88 H276" marker-end="url(#s1a)"/><text x="185" y="80" class="lbl" style="fill:var(--attest)">1 · signed ticket (2 h)</text></g>
+            <g data-sub="2"><path class="fl att" d="M280,133 H466" marker-end="url(#s1a)"/><text x="375" y="125" class="lbl" style="fill:var(--attest)">2 · here is my ticket</text></g>
+            <g data-sub="3"><path class="fl att" d="M470,178 H94" marker-end="url(#s1a)"/><text x="280" y="170" class="lbl" style="fill:var(--attest)">3 · is this ticket real?</text></g>
+            <g data-sub="4"><path class="fl att" d="M90,223 H466" marker-end="url(#s1a)"/><text x="280" y="215" class="lbl" style="fill:var(--attest)">4 · yes: spire-agent on master-0</text></g>
+            <g data-sub="5"><path class="fl ver" d="M470,268 H284" marker-end="url(#s1v)"/><text x="375" y="260" class="lbl" style="fill:var(--verified)">5 · your agent ID</text>
+              <text x="375" y="288" class="sub">…/k8s_psat/epyc-ocp/06fbaaad…</text></g>
+          </svg>
+        </div>
+        <figcaption>Nobody typed a password. Kubernetes signed the ticket, and the server checked it with Kubernetes before trusting it.</figcaption>
+      </figure>
+      <div style="display:grid;gap:14px;min-width:0">
+        <div class="controls"><button class="prev" type="button">← Back</button><button class="next" type="button">Next →</button><span class="pos">all 5 steps</span></div>
+        <ol class="subs">
+          <li tabindex="0"><span class="k">1.1</span><b>Kubernetes gives the agent a ticket</b>
+            <div><p>The SPIRE agent pod gets a short-lived token signed by Kubernetes. It is only valid for the SPIRE server and expires after 2 hours.</p>
+<pre class="snip"><span class="c"># DaemonSet spire-agent (set up by the operator)</span>
+serviceAccountToken:
+  <mark class="a">audience: spire-server</mark>
+  <mark class="a">expirationSeconds: 7200</mark></pre></div></li>
+          <li tabindex="0"><span class="k">1.2</span><b>The agent shows the ticket</b>
+            <div><p>It sends the ticket to the SPIRE server, together with the cluster name <span class="mono" style="font-size:14px">epyc-ocp</span>.</p></div></li>
+          <li tabindex="0"><span class="k">1.3</span><b>The server asks Kubernetes</b>
+            <div><p>The server doesn't trust the ticket blindly. It asks Kubernetes whether it is real (a "TokenReview").</p></div></li>
+          <li tabindex="0"><span class="k">1.4</span><b>Kubernetes confirms</b>
+            <div><p>The ticket belongs to the service account <span class="mono" style="font-size:14px">spire-agent</span> on node <span class="mono" style="font-size:14px">master-0</span>. Only that service account may act as an agent.</p>
+<pre class="snip"><span class="c"># server.conf, node attestor k8s_psat</span>
+"service_account_allow_list":
+  [<mark class="a">"zero-trust-workload-identity-manager:spire-agent"</mark>]</pre></div></li>
+          <li tabindex="0"><span class="k">1.5</span><b>The agent gets its own ID</b>
+            <div><p>From now on the agent may hand out badges, but only for pods on its own node. Its ID ends with the node's UID.</p>
+<pre class="snip"><mark>spiffe://epyc-ocp.laukaz.org/spire/agent/k8s_psat/epyc-ocp/06fbaaad-…</mark></pre>
+              <p class="show">web app card 1 · <code>bash scripts/show.sh 1</code></p></div></li>
+        </ol>
+        <p class="muted" style="font-size:15px;color:var(--muted)">You configure nothing for this step. Installing Zero Trust Workload Identity Manager sets it up.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ STEP 2 -->
+<section class="band gutter step" id="step2">
+  <div class="wrap">
+    <div class="bandhead">
+      <span class="disc d2" aria-hidden="true">2</span>
+      <h2>Frontend and backend: configuration and attestation</h2>
+      <p>Both apps are configured with the same recipe. When they start, the agent finds out who they are and hands each one its own badge.</p>
+    </div>
+    <div class="stage">
+      <figure>
+        <div class="diagram">
+          <svg viewBox="0 0 760 420" role="img" aria-label="Frontend and backend pods, each with a service account, the identity label, the CSI socket and the spiffe-helper sidecar. The SPIRE server sends the agent the rule. Each pod asks the agent for its badge, the agent asks the kubelet who the pod is, then returns the badge: …/sa/frontend and …/sa/backend.">
+            <defs><marker id="s2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah-att" d="M0,0 L10,5 L0,10 z"/></marker>
+                  <marker id="s2v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah-ver" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+            <!-- SPIRE parts -->
+            <rect x="290" y="16" width="180" height="52" rx="10" class="box"/>
+            <text x="380" y="40" text-anchor="middle" class="t">SPIRE server</text><text x="380" y="58" text-anchor="middle" class="s">badge office</text>
+            <rect x="300" y="170" width="160" height="60" rx="10" class="box" style="stroke-width:2"/>
+            <text x="380" y="196" text-anchor="middle" class="t">SPIRE agent</text><text x="380" y="215" text-anchor="middle" class="s">desk on master-0</text>
+            <rect x="300" y="350" width="160" height="52" rx="10" class="box"/>
+            <text x="380" y="374" text-anchor="middle" class="t">kubelet</text><text x="380" y="392" text-anchor="middle" class="s">runs the pods</text>
+            <!-- pods -->
+            <rect x="20" y="110" width="170" height="190" rx="10" class="box" style="stroke-width:2"/>
+            <text x="36" y="136" class="t">frontend pod</text>
+            <g data-sub="1"><rect x="30" y="148" width="150" height="82" rx="6" class="hl-att"/>
+              <text x="38" y="166" class="m">sa: frontend</text><text x="38" y="184" class="m">label identity=enabled</text>
+              <text x="38" y="202" class="m">socket csi.spiffe.io</text><text x="38" y="220" class="m">sidecar spiffe-helper</text></g>
+            <g data-sub="5"><rect x="30" y="246" width="150" height="42" rx="6" class="hl-ver"/>
+              <text x="38" y="263" class="s" style="font-weight:700;fill:var(--verified)">badge</text><text x="38" y="280" class="m">…/sa/frontend</text></g>
+            <rect x="570" y="110" width="170" height="190" rx="10" class="box" style="stroke-width:2"/>
+            <text x="586" y="136" class="t">backend pod</text>
+            <g data-sub="1"><rect x="580" y="148" width="150" height="82" rx="6" class="hl-att"/>
+              <text x="588" y="166" class="m">sa: backend</text><text x="588" y="184" class="m">label identity=enabled</text>
+              <text x="588" y="202" class="m">socket csi.spiffe.io</text><text x="588" y="220" class="m">sidecar spiffe-helper</text></g>
+            <g data-sub="5"><rect x="580" y="246" width="150" height="42" rx="6" class="hl-ver"/>
+              <text x="588" y="263" class="s" style="font-weight:700;fill:var(--verified)">badge</text><text x="588" y="280" class="m">…/sa/backend</text></g>
+            <!-- 2 rule -->
+            <g data-sub="2"><path class="fl ver" d="M380,68 V166" marker-end="url(#s2v)"/>
+              <text x="392" y="106" class="t" style="font-size:13px;fill:var(--verified)">2 · the rule</text>
+              <text x="392" y="123" class="m" style="fill:var(--muted)">name = ns + sa</text></g>
+            <!-- 3 ask -->
+            <g data-sub="3"><path class="fl att" d="M190,186 H296" marker-end="url(#s2a)"/><path class="fl att" d="M570,186 H464" marker-end="url(#s2a)"/>
+              <text x="245" y="178" class="lbl" style="fill:var(--attest)">3 · badge?</text><text x="515" y="178" class="lbl" style="fill:var(--attest)">3 · badge?</text></g>
+            <!-- 4 look -->
+            <g data-sub="4"><path class="fl att" d="M360,230 V346" marker-end="url(#s2a)"/><path class="fl att" d="M400,346 V234" marker-end="url(#s2a)"/>
+              <text x="348" y="284" text-anchor="end" class="t" style="font-size:13px;fill:var(--attest)">4 · who owns</text>
+              <text x="348" y="300" text-anchor="end" class="t" style="font-size:13px;fill:var(--attest)">this process?</text>
+              <text x="412" y="284" class="m" style="fill:var(--attest)">ns spire-demo</text>
+              <text x="412" y="300" class="m" style="fill:var(--attest)">sa · pod UID</text></g>
+            <!-- 5 badge -->
+            <g data-sub="5"><path class="fl ver" d="M300,218 L194,262" marker-end="url(#s2v)"/><path class="fl ver" d="M460,218 L566,262" marker-end="url(#s2v)"/>
+              <text x="236" y="256" class="lbl" style="fill:var(--verified)">5</text><text x="524" y="256" class="lbl" style="fill:var(--verified)">5</text></g>
+          </svg>
+        </div>
+        <figcaption>The pods never say who they are. The kubelet knows the truth, so a pod can't pretend to be another.</figcaption>
+      </figure>
+      <div style="display:grid;gap:14px;min-width:0">
+        <div class="controls"><button class="prev" type="button">← Back</button><button class="next" type="button">Next →</button><span class="pos">all 5 steps</span></div>
+        <ol class="subs">
+          <li tabindex="0"><span class="k">2.1</span><b>Configure both apps the same way</b>
+            <div><p>Each deployment gets four things. Only the service account differs, and it becomes the last part of the badge name.</p>
+<pre class="snip"><span class="c"># config/20-frontend.yaml (backend: sa backend)</span>
+<mark class="a">serviceAccountName: frontend</mark>
+labels: { <mark class="a">spire-demo/identity: enabled</mark> }
+containers:
+- name: <mark class="a">spiffe-helper</mark>   <span class="c"># fetches the badge</span>
+volumes:
+- csi: { <mark class="a">driver: csi.spiffe.io</mark> }  <span class="c"># the socket</span></pre></div></li>
+          <li tabindex="0"><span class="k">2.2</span><b>One rule names every pod</b>
+            <div><p>The ClusterSPIFFEID rule says: pods in <span class="mono" style="font-size:14px">spire-demo</span> with the label get the name namespace + service account. The SPIRE server turns it into one entry per pod and sends it to the agent of that pod's node.</p>
+<pre class="snip"><span class="c"># config/00-identity.yaml</span>
+kind: ClusterSPIFFEID
+spiffeIDTemplate: <mark>"spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/sa/{{ .PodSpec.ServiceAccountName }}"</mark>
+ttl: <mark>10m</mark></pre></div></li>
+          <li tabindex="0"><span class="k">2.3</span><b>The pod asks for its badge</b>
+            <div><p>The spiffe-helper sidecar knocks on the agent's socket. It sends nothing about itself: no password, no token.</p></div></li>
+          <li tabindex="0"><span class="k">2.4</span><b>The agent checks who is asking</b>
+            <div><p>The agent sees which process is calling and asks the kubelet: who owns it? The answer is namespace, service account and pod UID. It matches the entry for this pod.</p>
+<pre class="snip"><span class="c"># spire entry show (frontend)</span>
+SPIFFE ID : spiffe://epyc-ocp.laukaz.org/ns/spire-demo/sa/frontend
+Parent ID : …/spire/agent/k8s_psat/epyc-ocp/<mark class="a">06fbaaad-…</mark>   <span class="c"># the agent from step 1</span>
+Selector  : <mark class="a">k8s:pod-uid:be651e88-…</mark>                  <span class="c"># exactly this pod</span></pre></div></li>
+          <li tabindex="0"><span class="k">2.5</span><b>Each app gets its own badge</b>
+            <div><p>Badge, private key and trust bundle land in memory (<span class="mono" style="font-size:14px">/certs</span>). The frontend is now <span class="mono" style="font-size:14px">…/sa/frontend</span> and the backend <span class="mono" style="font-size:14px">…/sa/backend</span>. Both badges expire after 10 minutes and renew themselves.</p>
+              <p class="show">web app card 2 (both columns) · <code>bash scripts/show.sh 2</code></p></div></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ STEP 3 -->
+<section class="band alt gutter step" id="step3">
+  <div class="wrap">
+    <div class="bandhead">
+      <span class="disc d3" aria-hidden="true">3</span>
+      <h2>How mTLS is built</h2>
+      <p>Normal TLS (HTTPS) only proves the server. In mTLS both sides show their badge, both sides check the other, and only then do they talk, encrypted.</p>
+    </div>
+    <div class="stage">
+      <figure>
+        <div class="diagram">
+          <svg viewBox="0 0 560 370" role="img" aria-label="Handshake: the frontend connects. The backend shows its badge and the frontend checks it. The frontend shows its badge and the backend checks the signature and the allow-list. Then they share an encrypted TLS 1.3 channel and the orders arrive with HTTP 200.">
+            <defs><marker id="s3w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-wir" d="M0,0 L10,5 L0,10 z"/></marker>
+                  <marker id="s3v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah-ver" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+            <g text-anchor="middle">
+              <rect x="40" y="10" width="140" height="40" rx="8" class="head"/><text x="110" y="35" class="t">frontend</text>
+              <rect x="380" y="10" width="140" height="40" rx="8" class="head"/><text x="450" y="35" class="t">backend</text>
+            </g>
+            <line x1="110" y1="50" x2="110" y2="360" class="life"/><line x1="450" y1="50" x2="450" y2="360" class="life"/>
+            <g data-sub="1"><path class="fl wir" d="M110,82 H446" marker-end="url(#s3w)"/><text x="280" y="74" class="lbl" style="fill:var(--wire)">1 · connect to backend:8443</text></g>
+            <g data-sub="2"><path class="fl ver" d="M450,124 H114" marker-end="url(#s3v)"/><text x="280" y="116" class="lbl" style="fill:var(--verified)">2 · my badge: …/sa/backend</text></g>
+            <g data-sub="3"><rect x="16" y="142" width="250" height="40" rx="8" class="note-ok"/>
+              <text x="141" y="159" text-anchor="middle" class="t" style="font-size:12.5px">3 · signed by SPIRE CA? ✓</text>
+              <text x="141" y="175" text-anchor="middle" class="s">is it really the backend? ✓</text></g>
+            <g data-sub="4"><path class="fl ver" d="M110,212 H446" marker-end="url(#s3v)"/><text x="280" y="204" class="lbl" style="fill:var(--verified)">4 · my badge: …/sa/frontend</text></g>
+            <g data-sub="5"><rect x="294" y="230" width="250" height="40" rx="8" class="note-ok"/>
+              <text x="419" y="247" text-anchor="middle" class="t" style="font-size:12.5px">5 · signed by SPIRE CA? ✓</text>
+              <text x="419" y="263" text-anchor="middle" class="s">frontend on my allow-list? ✓</text></g>
+            <g data-sub="6"><path class="fl wir" d="M114,298 H446" marker-start="url(#s3w)" marker-end="url(#s3w)" style="stroke-width:6"/>
+              <text x="280" y="290" class="lbl" style="fill:var(--wire)">6 · encrypted channel · TLS 1.3</text>
+              <path class="fl wir" d="M450,342 H114" marker-end="url(#s3w)"/><text x="280" y="334" class="lbl" style="fill:var(--wire)">orders · HTTP 200</text></g>
+          </svg>
+        </div>
+        <figcaption>The extra "m" means mutual. Steps 2–3 are classic TLS. Steps 4–5 are what mTLS adds: the client proves who it is too.</figcaption>
+      </figure>
+      <div style="display:grid;gap:14px;min-width:0">
+        <div class="controls"><button class="prev" type="button">← Back</button><button class="next" type="button">Next →</button><span class="pos">all 6 steps</span></div>
+        <ol class="subs">
+          <li tabindex="0"><span class="k">3.1</span><b>The frontend connects</b>
+            <div><p>A plain network connection to <span class="mono" style="font-size:14px">backend:8443</span>. Nothing is secured yet, and the network lets anyone get this far.</p></div></li>
+          <li tabindex="0"><span class="k">3.2</span><b>The backend shows its badge</b>
+            <div><p>The backend presents its SVID <span class="mono" style="font-size:14px">…/sa/backend</span>, the one SPIRE gave it in step 2.</p>
+<pre class="snip"><span class="c"># backend.py</span>
+ctx.load_cert_chain(<mark class="w">"/certs/svid.pem"</mark>, <mark class="w">"/certs/svid_key.pem"</mark>)  <span class="c"># my badge</span></pre></div></li>
+          <li tabindex="0"><span class="k">3.3</span><b>The frontend checks it</b>
+            <div><p>Is it signed by the SPIRE CA from the trust bundle? Is the name really the backend? If not, the frontend stops before sending anything.</p>
+<pre class="snip"><span class="c"># frontend.py</span>
+ctx.load_verify_locations(<mark class="w">"/certs/svid_bundle.pem"</mark>)   <span class="c"># trust only the SPIRE CA</span>
+<mark>EXPECTED_BACKEND_ID = spiffe://…/ns/spire-demo/sa/backend</mark></pre></div></li>
+          <li tabindex="0"><span class="k">3.4</span><b>The frontend shows its badge</b>
+            <div><p>Now the frontend presents its own SVID <span class="mono" style="font-size:14px">…/sa/frontend</span>. This is the step plain HTTPS doesn't have.</p></div></li>
+          <li tabindex="0"><span class="k">3.5</span><b>The backend checks it</b>
+            <div><p>Is it signed by the SPIRE CA? Is <span class="mono" style="font-size:14px">…/sa/frontend</span> on the allow-list? Without a badge, the backend refuses the connection.</p>
+<pre class="snip"><span class="c"># backend.py + config/10-backend.yaml</span>
+ctx.verify_mode = <mark class="w">ssl.CERT_REQUIRED</mark>          <span class="c"># no badge, no entry</span>
+ALLOWED_SPIFFE_IDS = <mark>spiffe://…/ns/spire-demo/sa/frontend</mark></pre></div></li>
+          <li tabindex="0"><span class="k">3.6</span><b>They agree on a key and talk encrypted</b>
+            <div><p>Both sides derive a shared session key. Everything from now on is encrypted with TLS 1.3, and the orders arrive with HTTP 200.</p>
+              <p class="show">web app card 3: press <b>Connect frontend → backend</b> · <code>bash scripts/show.sh 3</code></p></div></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band gutter" id="run">
+  <div class="wrap" style="display:grid;gap:22px">
+    <div class="bandhead" style="margin-bottom:0">
+      <span class="disc d0" aria-hidden="true">✓</span>
+      <h2>What to remember</h2>
+    </div>
+    <div class="take">
+      <div><b>The node is proven first</b><span>Kubernetes vouches for the SPIRE agent before it may hand out any badge.</span></div>
+      <div><b>No secret in the app</b><span>A pod gets its badge because of who it is: namespace and service account. It never holds a password.</span></div>
+      <div><b>Both sides check</b><span>mTLS means the backend knows the caller and the caller knows the backend, every time.</span></div>
+    </div>
+    <h3 style="margin-top:12px">Run it</h3>
+    <div class="runlist">
+      <div class="cmd"><code>bash scripts/deploy.sh</code><button class="copy" type="button">Copy</button></div>
+      <div class="cmd"><code>bash scripts/show.sh 1</code><button class="copy" type="button">Copy</button></div>
+      <div class="cmd"><code>bash scripts/cleanup.sh</code><button class="copy" type="button">Copy</button></div>
+    </div>
+  </div>
+</section>
+
+<footer class="gutter"><div class="wrap">Values are from cluster epyc-ocp: trust domain epyc-ocp.laukaz.org, node master-0. Pod UIDs change with every new pod.</div></footer>
+
+<script>
+(function () {
+  // copy buttons
+  document.querySelectorAll('button.copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var code = b.parentNode.querySelector('code');
+      var reset = function (t) { b.textContent = t; setTimeout(function () { b.textContent = 'Copy'; }, 1500); };
+      var fallback = function () {
+        var r = document.createRange(); r.selectNodeContents(code);
+        var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); reset('Selected');
+      };
+      try { navigator.clipboard.writeText(code.textContent).then(function () { reset('Copied'); }, fallback); } catch (e) { fallback(); }
+    });
+  });
+
+  // step-by-step: each step section has sub-steps; -1 means "show all"
+  var steps = Array.prototype.slice.call(document.querySelectorAll('section.step'));
+  var state = steps.map(function () { return -1; });
+  var current = 0;
+
+  function apply(i) {
+    var sec = steps[i], idx = state[i];
+    var items = sec.querySelectorAll('ol.subs > li');
+    var svg = sec.querySelector('.diagram svg');
+    var list = sec.querySelector('ol.subs');
+    var on = idx >= 0;
+    list.classList.toggle('focus', on); svg.classList.toggle('focus', on);
+    items.forEach(function (li, k) { li.classList.toggle('on', k === idx); });
+    svg.querySelectorAll('[data-sub]').forEach(function (g) { g.classList.toggle('on', on && g.getAttribute('data-sub') === String(idx + 1)); });
+    sec.querySelector('.pos').textContent = on ? (idx + 1) + ' / ' + items.length : 'all ' + items.length + ' steps';
+  }
+  function set(i, idx) { state[i] = idx; current = i; apply(i); }
+  function move(dir) {
+    var n = steps[current].querySelectorAll('ol.subs > li').length;
+    var idx = state[current] + dir;
+    if (idx >= n && current < steps.length - 1) { set(current, -1); current++; set(current, 0); steps[current].scrollIntoView(); return; }
+    if (idx < 0 && dir < 0) {
+      if (state[current] === -1 && current > 0) { current--; var m = steps[current].querySelectorAll('ol.subs > li').length; set(current, m - 1); steps[current].scrollIntoView(); }
+      else set(current, -1);
+      return;
+    }
+    set(current, Math.max(0, Math.min(n - 1, idx)));
+  }
+  steps.forEach(function (sec, i) {
+    sec.querySelector('button.next').addEventListener('click', function () { current = i; move(1); });
+    sec.querySelector('button.prev').addEventListener('click', function () { current = i; move(-1); });
+    sec.querySelectorAll('ol.subs > li').forEach(function (li, k) {
+      var pick = function () { set(i, state[i] === k ? -1 : k); };
+      li.addEventListener('click', pick);
+      li.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.target.closest && e.target.closest('input, textarea')) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); move(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
+    else if (e.key === 'Escape') { set(current, -1); }
+  });
+
+  // nav highlight + keep "current" in sync with scrolling
+  var links = {};
+  document.querySelectorAll('nav.top a').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+  function mark(id) { Object.keys(links).forEach(function (k) { links[k].classList.toggle('on', k === id); }); }
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        mark(e.target.id);
+        var k = steps.indexOf(e.target); if (k >= 0) current = k;
+      });
+    }, { rootMargin: '-40% 0px -55% 0px' });
+    ['intro', 'step1', 'step2', 'step3', 'run'].forEach(function (id) { var el = document.getElementById(id); if (el) io.observe(el); });
+  }
+  mark('intro');
+})();
+</script>

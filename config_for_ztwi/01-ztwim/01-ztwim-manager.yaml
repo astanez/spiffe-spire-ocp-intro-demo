@@ -1,0 +1,13 @@
+# Step 2.1 - Global settings. MUST exist before all other operand CRs (they read trustDomain from it).
+# trustDomain is the root of every SPIFFE ID: spiffe://epyc-ocp.laukaz.org/ns/<ns>/sa/<sa>
+# Changing it later invalidates all issued identities.
+# All operand CRs are cluster-scoped singletons and MUST be named "cluster".
+---
+apiVersion: operator.openshift.io/v1alpha1
+kind: ZeroTrustWorkloadIdentityManager
+metadata:
+  name: cluster
+spec:
+  trustDomain: epyc-ocp.laukaz.org
+  clusterName: epyc-ocp
+  bundleConfigMap: spire-bundle

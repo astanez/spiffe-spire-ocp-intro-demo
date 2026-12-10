@@ -1,0 +1,68 @@
+# SPIRE demo, part 1: namespace, the identity rule, and the three service accounts.
+#
+# Prerequisite: Zero Trust Workload Identity Manager (SPIRE) is installed and Ready
+#               (trust domain epyc-ocp.laukaz.org, cluster name epyc-ocp).
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: spire-demo
+  labels:
+    pod-security.kubernetes.io/enforce: restricted   # all demo pods run unprivileged
+---
+# THE IDENTITY RULE (step 2, workload attestation)
+# "Every pod in namespace spire-demo with the label spire-demo/identity=enabled gets the SPIFFE ID
+#  spiffe://<trust domain>/ns/<namespace>/sa/<service account>."
+# SPIRE's controller manager turns this into one registration entry per pod (selector k8s:pod-uid:<uid>,
+# parent = the agent of the pod's node).
+apiVersion: spire.spiffe.io/v1alpha1
+kind: ClusterSPIFFEID
+metadata:
+  name: spire-demo
+spec:
+  className: zero-trust-workload-identity-manager-spire   # required: ZTWIM ignores rules of other classes
+  hint: spire-demo
+  spiffeIDTemplate: "spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/sa/{{ .PodSpec.ServiceAccountName }}"
+  ttl: 10m                                                # short-lived badge: renewed about every 5 minutes
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: spire-demo
+  podSelector:
+    matchLabels:
+      spire-demo/identity: enabled
+---
+# The service account IS the identity: it becomes the last part of the SPIFFE ID.
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: frontend, namespace: spire-demo }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: backend, namespace: spire-demo }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: intruder, namespace: spire-demo }
+---
+# Only for the web app's step-1 panel: read this node's UID to display the SPIRE agent ID
+# (spiffe://<td>/spire/agent/k8s_psat/<cluster>/<node UID>). Read-only, nodes only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: spire-demo-node-reader
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: spire-demo-node-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: spire-demo-node-reader
+subjects:
+  - { kind: ServiceAccount, name: frontend, namespace: spire-demo }
+  - { kind: ServiceAccount, name: intruder, namespace: spire-demo }

@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zero Trust (Touch) Workload Identity</title>
+<style>
+/* Layout: three numbered cards, one per demo step. Card 2 compares frontend and backend side by side;
+   card 3 holds the live handshake ladder. */
+:root {
+  --bg: #EEF2F1; --surface: #FFFFFF; --sunk: #E3E9E8; --fg: #13201E; --muted: #55625F; --line: #C7D1CF;
+  --ok: #16794A; --ok-bg: #DFF3E7; --bad: #B42318; --bad-bg: #FCE6E3; --amber: #9A5B00; --amber-bg: #FBEFD9;
+  --blue: #2C5FBF; --blue-bg: #E1EAFA; --accent: #0F766E;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0D1514; --surface: #15201F; --sunk: #1E2B2A; --fg: #E3ECEA; --muted: #97A6A3; --line: #2F3F3D;
+          --ok: #4FC88A; --ok-bg: #143126; --bad: #F4786C; --bad-bg: #3A1C19; --amber: #EBA748; --amber-bg: #342610;
+          --blue: #78A6F2; --blue-bg: #172742; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 var(--sans);
+       padding: 22px max(16px, env(safe-area-inset-left)) 40px max(16px, env(safe-area-inset-right)); }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 18px; }
+h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
+h1 { font-size: 28px; } h2 { font-size: 19px; } h3 { font-size: 15px; }
+p { margin: 0; }
+.eyebrow { font: 600 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px;
+        display: grid; gap: 14px; align-content: start; min-width: 0; }
+.head { display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: center; }
+.num { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 700 18px var(--mono); }
+.n1 { background: var(--amber); } .n2 { background: var(--ok); } .n3 { background: var(--blue); } .n4 { background: var(--bad); }
+.head p { font-size: 14.5px; color: var(--muted); }
+
+.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; counter-reset: f; }
+.flow div { background: var(--sunk); border-radius: 10px; padding: 8px 10px; font-size: 13px; counter-increment: f; min-width: 0; }
+.flow div::before { content: counter(f); display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+                    background: var(--fg); color: var(--surface); font: 700 11px var(--mono); margin-bottom: 4px; }
+.flow div b { display: block; font-size: 13px; }
+.flow div.win { background: var(--ok-bg); }
+@media (max-width: 760px) { .flow { grid-template-columns: 1fr 1fr; } }
+
+dl.kv { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 14px; font-size: 14px; }
+dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+dd.hl { color: var(--ok); font-weight: 700; }
+.warn { font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--bad-bg); color: var(--bad); }
+
+.pods { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 14px; }
+.pod { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.pod.frontend { --c: var(--ok); } .pod.backend { --c: var(--blue); } .pod.intruder { --c: var(--bad); }
+.podtop { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.podtop > div { display: grid; gap: 6px; min-width: 0; }
+.podtop h3 { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.podtop h3::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
+.pod .sid { font: 600 13px var(--mono); overflow-wrap: anywhere; color: var(--c); }
+/* round digital clock: dial with minute ticks, arc = remaining badge lifetime, dot = renewal at ~50 % */
+.dial { width: 118px; height: 118px; display: block; }
+.dial .bezel { fill: var(--sunk); stroke: var(--line); stroke-width: 1.5; }
+.dial .tick { stroke: var(--muted); stroke-width: 1; opacity: .45; }
+.dial .tick.major { stroke-width: 2; opacity: .9; }
+.dial .track { fill: none; stroke: var(--line); stroke-width: 7; }
+.dial .arc { fill: none; stroke: var(--c); stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset .9s linear; }
+.dial .renew { fill: var(--fg); }
+.dial .lab { font: 600 8px var(--mono); letter-spacing: .14em; fill: var(--muted); text-anchor: middle; }
+.dial .time { font: 700 25px var(--mono); fill: var(--fg); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.dial.low .time { fill: var(--c); }
+@media (prefers-reduced-motion: reduce) { .dial .arc { transition: none; } }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips span { font: 12.5px var(--mono); padding: 2px 8px; border-radius: 6px; background: var(--sunk); overflow-wrap: anywhere; }
+.chips span.key { background: var(--amber-bg); color: var(--amber); }
+.clock { font: 600 13px var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+
+button { font: 600 15px var(--sans); border-radius: 10px; padding: 10px 16px; cursor: pointer; border: 0;
+         background: var(--blue); color: #fff; justify-self: start; }
+button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+button:disabled { opacity: .5; cursor: wait; }
+.lanes, .row { display: grid; grid-template-columns: 1fr 46px 1fr; gap: 6px; }
+.lanes { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: center; }
+.ladder { display: grid; gap: 6px; }
+.row { align-items: stretch; animation: in .35s ease both; }
+.row .cell { border-radius: 8px; padding: 7px 10px; font-size: 13.5px; min-width: 0; }
+.row .cell b { display: block; } .row .cell span { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.row .arr { display: grid; place-items: center; font: 700 18px var(--sans); }
+.row.ok .on { background: var(--ok-bg); } .row.ok .arr { color: var(--ok); }
+.row.fail .on { background: var(--bad-bg); } .row.fail .arr { color: var(--bad); } .row.fail .on b { color: var(--bad); }
+.row.both .on { grid-column: 1 / -1; text-align: center; background: var(--blue-bg); }
+.row.info .on { background: var(--sunk); } .row.info .arr { color: var(--muted); }
+.tries { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.tries button { background: var(--surface); color: var(--fg); border: 1.5px solid var(--line); text-align: left; justify-self: stretch; display: grid; gap: 2px; }
+.tries button small { font-weight: 400; color: var(--muted); font-size: 13px; }
+.tries button[aria-pressed="true"] { border-color: var(--bad); }
+.tries button:focus-visible { outline: 2px solid var(--bad); outline-offset: 2px; }
+@keyframes in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .row { animation: none; } }
+.verdict { padding: 10px 12px; border-radius: 8px; font-weight: 700; }
+.verdict.ok { background: var(--ok-bg); color: var(--ok); } .verdict.bad { background: var(--bad-bg); color: var(--bad); }
+.wait { padding: 12px; border-radius: 8px; background: var(--sunk); font-size: 14px; color: var(--muted); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+td, th { text-align: left; padding: 5px 8px; border-top: 1px solid var(--line); }
+th { font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-top: 0; }
+footer { font-size: 12.5px; color: var(--muted); }
+
+/* banner: badge icon, title, and where-am-I line; tinted by the app you are viewing */
+.banner { --b: var(--ok); position: relative; overflow: hidden; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center;
+          padding: 22px 26px; border-radius: 16px; border: 1px solid var(--line);
+          background: linear-gradient(100deg, color-mix(in srgb, var(--b) 16%, var(--surface)) 0%, var(--surface) 62%); }
+.banner.intruder { --b: var(--bad); }
+.banner::after { content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%;
+                 border: 22px solid color-mix(in srgb, var(--b) 10%, transparent); pointer-events: none; }
+.banner .logo { width: 62px; height: 62px; border-radius: 16px; display: grid; place-items: center; background: var(--b); flex: none; }
+.banner .logo svg { width: 36px; height: 36px; }
+.banner h1 { font-size: clamp(24px, 3.4vw, 34px); font-weight: 800; letter-spacing: -0.015em; line-height: 1.1; }
+.banner h1 em { font-style: normal; color: var(--b); }
+.banner .meta { display: flex; flex-wrap: wrap; gap: 4px 0; margin-top: 8px; font: 500 17px var(--mono); color: var(--muted); }
+.banner .meta span + span::before { content: "·"; margin: 0 10px; color: var(--muted); font-weight: 700; }
+.banner .meta b { color: var(--fg); font-weight: 700; }
+.banner .meta b.app { color: var(--b); }
+@media (max-width: 560px) { .banner { grid-template-columns: 1fr; padding: 18px; } .banner .meta { font-size: 15px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="banner" id="banner">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 36 36" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="7" width="26" height="22" rx="4"/><path d="M14 4h8"/><circle cx="13" cy="16" r="3.5"/>
+        <path d="M8.5 25c.8-2.6 2.5-4 4.5-4s3.7 1.4 4.5 4"/><path d="M21 15h6M21 20h6"/>
+      </svg>
+    </div>
+    <div style="min-width:0">
+      <h1>Zero Trust <em>(Touch)</em> Workload Identity Demo</h1>
+      <div class="meta"><span>namespace <b id="w-ns">…</b></span><span>node <b id="w-node">…</b></span><span>you are viewing the <b class="app" id="w-app">frontend</b> app</span></div>
+    </div>
+  </header>
+
+  <section class="card" aria-labelledby="h1">
+    <div class="head"><span class="num n1">1</span><div><h2 id="h1">Node attestation</h2><p>The SPIRE agent on this node proves it is genuine. Only then may it hand out badges.</p></div></div>
+    <div class="flow">
+      <div><b>Ticket</b>Kubernetes gives the agent a signed token (2 h)</div>
+      <div><b>Show</b>The agent shows it to the SPIRE server</div>
+      <div><b>Ask</b>The server asks Kubernetes: is it real?</div>
+      <div><b>Confirm</b>Kubernetes: yes, spire-agent on this node</div>
+      <div class="win"><b>Agent ID</b>The server gives the agent its own ID</div>
+    </div>
+    <dl class="kv">
+      <dt>Node</dt><dd id="n-name">–</dd>
+      <dt>Node UID</dt><dd id="n-uid">–</dd>
+      <dt>Agent ID</dt><dd id="n-agent" class="hl">–</dd>
+    </dl>
+    <div class="warn" id="n-err" hidden></div>
+  </section>
+
+  <section class="card" aria-labelledby="h2">
+    <div class="head"><span class="num n2">2</span><div><h2 id="h2">Three pods: Frontend, Backend and Intruder</h2><p>Same recipe for all three. The only difference is the service account, and that becomes the name on the badge.</p></div></div>
+    <div class="flow">
+      <div><b>Configure</b>Service account, label, socket volume, sidecar</div>
+      <div><b>Rule</b>ClusterSPIFFEID: name = namespace + service account</div>
+      <div><b>Ask</b>The pod asks the agent through the socket, sending nothing</div>
+      <div><b>Look</b>The agent asks the kubelet who the pod is</div>
+      <div class="win"><b>Badge</b>The agent hands out the badges, valid 10 min</div>
+    </div>
+    <div class="pods">
+      <div class="pod frontend">
+        <div class="podtop">
+          <div><h3>Frontend</h3><div class="sid" id="frontend-id">…</div></div>
+          <svg class="dial" id="frontend-dial" viewBox="0 0 140 140" role="img" aria-label="Frontend: time until the badge expires">
+            <circle class="bezel" cx="70" cy="70" r="66"/><g class="ticks"></g>
+            <circle class="track" cx="70" cy="70" r="46"/>
+            <circle class="arc" id="frontend-arc" cx="70" cy="70" r="46" transform="rotate(-90 70 70)" stroke-dasharray="289.03" stroke-dashoffset="289.03"/>
+            <circle class="renew" cx="70" cy="116" r="3"><title>SPIRE renews the badge here (about 50 %)</title></circle>
+            <text class="lab" x="70" y="56">EXPIRES IN</text>
+            <text class="time" id="frontend-time" x="70" y="82">--:--</text>
+            <text class="lab" x="70" y="97">MIN : SEC</text>
+          </svg>
+        </div>
+        <div class="chips" id="frontend-cfg"></div>
+        <dl class="kv">
+          <dt>Pod</dt><dd id="frontend-pod">–</dd>
+          <dt>Matched by</dt><dd id="frontend-sel">–</dd>
+        </dl>
+      </div>
+      <div class="pod backend">
+        <div class="podtop">
+          <div><h3>Backend</h3><div class="sid" id="backend-id">…</div></div>
+          <svg class="dial" id="backend-dial" viewBox="0 0 140 140" role="img" aria-label="Backend: time until the badge expires">
+            <circle class="bezel" cx="70" cy="70" r="66"/><g class="ticks"></g>
+            <circle class="track" cx="70" cy="70" r="46"/>
+            <circle class="arc" id="backend-arc" cx="70" cy="70" r="46" transform="rotate(-90 70 70)" stroke-dasharray="289.03" stroke-dashoffset="289.03"/>
+            <circle class="renew" cx="70" cy="116" r="3"><title>SPIRE renews the badge here (about 50 %)</title></circle>
+            <text class="lab" x="70" y="56">EXPIRES IN</text>
+            <text class="time" id="backend-time" x="70" y="82">--:--</text>
+            <text class="lab" x="70" y="97">MIN : SEC</text>
+          </svg>
+        </div>
+        <div class="chips" id="backend-cfg"></div>
+        <dl class="kv">
+          <dt>Pod</dt><dd id="backend-pod">–</dd>
+          <dt>Matched by</dt><dd id="backend-sel">–</dd>
+        </dl>
+      </div>
+      <div class="pod intruder">
+        <div class="podtop">
+          <div><h3>Intruder</h3><div class="sid" id="intruder-id">…</div></div>
+          <svg class="dial" id="intruder-dial" viewBox="0 0 140 140" role="img" aria-label="Intruder: time until the badge expires">
+            <circle class="bezel" cx="70" cy="70" r="66"/><g class="ticks"></g>
+            <circle class="track" cx="70" cy="70" r="46"/>
+            <circle class="arc" id="intruder-arc" cx="70" cy="70" r="46" transform="rotate(-90 70 70)" stroke-dasharray="289.03" stroke-dashoffset="289.03"/>
+            <circle class="renew" cx="70" cy="116" r="3"><title>SPIRE renews the badge here (about 50 %)</title></circle>
+            <text class="lab" x="70" y="56">EXPIRES IN</text>
+            <text class="time" id="intruder-time" x="70" y="82">--:--</text>
+            <text class="lab" x="70" y="97">MIN : SEC</text>
+          </svg>
+        </div>
+        <div class="chips" id="intruder-cfg"></div>
+        <dl class="kv">
+          <dt>Pod</dt><dd id="intruder-pod">–</dd>
+          <dt>Matched by</dt><dd id="intruder-sel">–</dd>
+        </dl>
+      </div>
+    </div>
+    <p class="muted" style="font-size:13.5px">All badges are issued by <span class="mono" id="issuer">the SPIRE CA</span>. They live in memory only and renew themselves at about half-time: watch the arc pass the dot.</p>
+  </section>
+
+  <section class="card" aria-labelledby="h3">
+    <div class="head"><span class="num n3">3</span><div><h2 id="h3">Build mTLS between Frontend and Backend</h2><p>Both sides show their badge, both sides check the other. Then they agree on a key and talk encrypted.</p></div></div>
+    <button id="go" type="button">Connect to the backend</button>
+    <div id="out"><div class="wait">Press the button to watch the handshake step by step.</div></div>
+  </section>
+
+  <section class="card" aria-labelledby="h4" id="card4">
+    <div class="head"><span class="num n4">4</span><div><h2 id="h4">Build mTLS between Intruder and Backend</h2><p>Same image, same code, same network as the frontend. Only its service account differs. Each attempt really runs in the intruder pod.</p></div></div>
+    <div class="tries">
+      <button type="button" data-mode="valid"><span>1 · With its valid badge</span><small>Real SPIRE badge …/sa/intruder</small></button>
+      <button type="button" data-mode="fake"><span>2 · With a faked badge</span><small>Self-made, claims to be …/sa/frontend</small></button>
+      <button type="button" data-mode="none"><span>3 · Without a badge</span><small>Plain TLS, nothing to show</small></button>
+    </div>
+    <div id="out4"><div class="wait">Pick an attempt. The intruder connects to the backend and the ladder shows where it gets stopped.</div></div>
+  </section>
+
+  <footer>Data from the spiffe-helper sidecar (/certs), the Kubernetes downward API and the backend's /whoami. Private keys never leave the pods.</footer>
+</div>
+
+<script>
+(function () {
+  var S = null, skew = 0, ME = 'Frontend';
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); return e; }
+  function mmss(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function chips(id, list) { var box = clear($(id)); list.forEach(function (c) { box.appendChild(el('span', c[1] || '', c[0])); }); }
+  function cfg(sa) { return [['serviceAccount: ' + sa, 'key'], ['label spire-demo/identity=enabled'], ['volume csi.spiffe.io'], ['sidecar spiffe-helper']]; }
+
+  var CLOCK = {};   // per pod: { nb, na } of its current badge
+  var CIRC = 2 * Math.PI * 46;
+  function fillPod(k, d) {
+    chips(k + '-cfg', cfg(d.sa || k));
+    $(k + '-pod').textContent = d.name || '–';
+    $(k + '-sel').textContent = d.uid ? 'k8s:pod-uid:' + d.uid : '–';
+    $(k + '-id').textContent = d.spiffeId || d.error || 'waiting for SPIRE…';
+    CLOCK[k] = d.na ? { nb: d.nb, na: d.na } : null;
+    tick();
+  }
+  function fromState(st) {
+    if (!st || st.error || !st.frontend) return { error: (st && st.error) || 'not reachable' };
+    var f = st.frontend, v = f.svid || {};
+    return { name: f.name, uid: f.uid, sa: f.serviceAccount, spiffeId: v.spiffeId, nb: v.notBefore, na: v.notAfter };
+  }
+  function loadState() {
+    fetch('/api/state', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      S = d; skew = d.now - Date.now() / 1000;
+      ME = d.me || 'Frontend';
+      $('w-ns').textContent = d.frontend.namespace || '–';
+      $('w-node').textContent = d.node.name || '–';
+      $('w-app').textContent = ME.toLowerCase();
+      $('banner').classList.toggle('intruder', ME === 'Intruder');
+      $('n-name').textContent = d.node.name || '–';
+      $('n-uid').textContent = d.node.uid || '–';
+      $('n-agent').textContent = d.node.agentId || '–';
+      $('n-err').hidden = !d.node.error; $('n-err').textContent = d.node.error || '';
+      var issuers = d.bundle.filter(function (x, i, a) { return a.indexOf(x) === i; });
+      if (issuers.length) $('issuer').textContent = issuers.join(' + ') + (d.bundle.length > 1 ? ' (' + d.bundle.length + ' CA certificates in the trust bundle, current and rotated)' : '');
+      fillPod(ME.toLowerCase(), fromState(d));
+    }).catch(function () {});
+  }
+  function loadPeer() {
+    var other = ME === 'Intruder' ? 'frontend' : 'intruder';
+    fetch('/api/pod?name=' + other, { cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (d) { fillPod(other, fromState(d)); }).catch(function () {});
+  }
+  function loadBackend() {
+    fetch('/api/backend', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (b) {
+      var v = b.svid || {};
+      fillPod('backend', { name: b.pod, uid: b.podUid, sa: b.serviceAccount || 'backend', spiffeId: b.ok ? v.spiffeId : null,
+                           nb: v.notBefore, na: v.notAfter, error: b.ok ? null : 'backend not reachable yet: ' + (b.error || '') });
+    }).catch(function () {});
+  }
+  function tick() {
+    var now = Date.now() / 1000 + skew;
+    ['frontend', 'backend', 'intruder'].forEach(function (k) {
+      var c = CLOCK[k]; if (!c) return;
+      var left = Math.max(0, c.na - now), frac = Math.min(1, left / Math.max(1, c.na - c.nb));
+      $(k + '-time').textContent = mmss(left);
+      $(k + '-arc').setAttribute('stroke-dashoffset', String(CIRC * (1 - frac)));
+      $(k + '-dial').classList.toggle('low', frac < 0.5);
+    });
+  }
+  function drawTicks() {
+    var NS = 'http://www.w3.org/2000/svg';
+    document.querySelectorAll('.dial .ticks').forEach(function (g) {
+      for (var i = 0; i < 60; i++) {
+        var a = i * Math.PI / 30, major = i % 5 === 0, r1 = major ? 55 : 58, r2 = 62;
+        var l = document.createElementNS(NS, 'line');
+        l.setAttribute('x1', 70 + r1 * Math.sin(a)); l.setAttribute('y1', 70 - r1 * Math.cos(a));
+        l.setAttribute('x2', 70 + r2 * Math.sin(a)); l.setAttribute('y2', 70 - r2 * Math.cos(a));
+        l.setAttribute('class', 'tick' + (major ? ' major' : ''));
+        g.appendChild(l);
+      }
+    });
+  }
+
+  function verdict(r) {
+    var who = r.who || ME;
+    if (r.ok) return 'mTLS established: HTTP 200';
+    if (r.status === 403) return 'Blocked: HTTP 403. The badge is real, but ' + who + ' is not on the backend\'s allow-list';
+    if (r.mode === 'fake') return 'Blocked: the forged badge is not signed by the SPIRE CA, so the handshake fails';
+    if (r.mode === 'none') return 'Blocked: no badge, no connection';
+    return 'Connection not established';
+  }
+  function render(r, outId) {
+    var out = clear($(outId || 'out'));
+    out.appendChild(el('div', 'verdict ' + (r.ok ? 'ok' : 'bad'), verdict(r)));
+    if (r.pod) out.appendChild(el('div', 'clock', 'attempt made by pod ' + r.pod + ' (' + (r.who || ME) + ')'));
+    var lad = el('div', 'ladder'), lanes = el('div', 'lanes');
+    [r.who || ME, '', 'Backend'].forEach(function (t) { lanes.appendChild(el('span', '', t)); });
+    lad.appendChild(lanes);
+    r.steps.forEach(function (s, i) {
+      var row = el('div', 'row ' + s.status + (s.actor === 'both' ? ' both' : ''));
+      row.style.animationDelay = (i * 0.35) + 's';
+      var cell = el('div', 'cell on'); cell.appendChild(el('b', '', (i + 1) + '. ' + s.title)); cell.appendChild(el('span', '', s.detail));
+      if (s.actor === 'both') row.appendChild(cell);
+      else if (s.actor === 'frontend') { row.appendChild(cell); row.appendChild(el('div', 'arr', s.status === 'fail' ? '✕' : '→')); row.appendChild(el('div')); }
+      else { row.appendChild(el('div')); row.appendChild(el('div', 'arr', s.status === 'fail' ? '✕' : '←')); row.appendChild(cell); }
+      lad.appendChild(row);
+    });
+    out.appendChild(lad);
+    if (r.backendView && r.backendView.orders) {
+      var tb = el('table'), hr = el('tr');
+      ['Order', 'Item', 'Qty'].forEach(function (h) { hr.appendChild(el('th', '', h)); }); tb.appendChild(hr);
+      r.backendView.orders.forEach(function (o) { var tr = el('tr'); [o.id, o.item, o.qty].forEach(function (v) { tr.appendChild(el('td', '', String(v))); }); tb.appendChild(tr); });
+      out.appendChild(tb);
+    }
+  }
+  $('go').addEventListener('click', function () {
+    var b = $('go'); b.disabled = true;
+    fetch('/api/call', { method: 'POST' }).then(function (r) { return r.json(); }).then(render)
+      .catch(function () { render({ ok: false, steps: [{ actor: 'frontend', title: 'App', status: 'fail', detail: 'No answer from the app server.' }] }); })
+      .then(function () { b.disabled = false; });
+  });
+  document.querySelectorAll('.tries button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var all = document.querySelectorAll('.tries button');
+      all.forEach(function (x) { x.disabled = true; x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      fetch('/api/intruder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: b.dataset.mode }) })
+        .then(function (r) { return r.json(); }).then(function (r) { render(r, 'out4'); })
+        .catch(function () { render({ ok: false, who: 'Intruder', steps: [{ actor: 'frontend', title: 'App', status: 'fail', detail: 'No answer from the app server.' }] }, 'out4'); })
+        .then(function () { all.forEach(function (x) { x.disabled = false; }); });
+    });
+  });
+  drawTicks();
+  loadState(); loadBackend(); setTimeout(loadPeer, 400);
+  setInterval(loadState, 5000); setInterval(loadBackend, 15000); setInterval(loadPeer, 15000); setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Order matters when applied by hand; scripts/02-deploy-spire.sh applies them one by one and waits for Ready.
+resources:
+  - 01-ztwim-manager.yaml
+  - 02-spire-server.yaml
+  - 03-spire-agent.yaml
+  - 04-spiffe-csi-driver.yaml
+  - 05-spire-oidc-discovery-provider.yaml

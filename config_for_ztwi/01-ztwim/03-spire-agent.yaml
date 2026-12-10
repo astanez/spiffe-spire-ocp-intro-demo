@@ -1,0 +1,16 @@
+# Step 2.3 - SPIRE Agent (DaemonSet spire-agent, one per node)
+# All operand CRs are cluster-scoped singletons and MUST be named "cluster".
+---
+apiVersion: operator.openshift.io/v1alpha1
+kind: SpireAgent
+metadata:
+  name: cluster
+spec:
+  logLevel: info
+  logFormat: text
+  nodeAttestor:
+    k8sPSATEnabled: "true"          # node attestation via projected SA tokens
+  workloadAttestors:
+    k8sEnabled: "true"              # workload attestation via kubelet (ns, sa, labels, image ...)
+    workloadAttestorsVerification:
+      type: auto

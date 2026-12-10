@@ -1,0 +1,33 @@
+# Step 2.2 - SPIRE Server (StatefulSet spire-server + spire-controller-manager)
+# jwtIssuer must match SpireOIDCDiscoveryProvider.spec.jwtIssuer and be a host under the apps domain.
+# All operand CRs are cluster-scoped singletons and MUST be named "cluster".
+---
+apiVersion: operator.openshift.io/v1alpha1
+kind: SpireServer
+metadata:
+  name: cluster
+spec:
+  logLevel: info
+  logFormat: text
+  jwtIssuer: https://oidc-discovery.apps.epyc-ocp.laukaz.org
+  caKeyType: ec-p256
+  caValidity: 24h
+  # Short-lived identities are the whole point: X.509-SVIDs live 1h, JWT-SVIDs 5m.
+  # For a more visible rotation during the demo you can lower defaultX509Validity to e.g. 10m.
+  defaultX509Validity: 1h
+  defaultJWTValidity: 5m
+  caSubject:
+    commonName: SPIRE Server CA
+    country: DE
+    organization: ZTWIM Demo
+  persistence:
+    size: 1Gi
+    accessMode: ReadWriteOnce
+    # "" = default StorageClass. On this cluster the default is "nfs-nvme-xfs" (NFS).
+    # SQLite on NFS is OK for a demo but NOT for production (file locking) - use block storage or PostgreSQL.
+    storageClass: ""
+  datastore:
+    databaseType: sqlite3
+    connectionString: /run/spire/data/datastore.sqlite3
+    maxOpenConns: 100
+    maxIdleConns: 2

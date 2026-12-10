@@ -1,0 +1,45 @@
+# Zero Trust Workload Identity demo kit
+
+# --- Logs and run output -------------------------------------------------
+# scripts_to_depl_ztwi/install-all.sh writes logs/install-<timestamp>.log
+logs/
+*.log
+
+# --- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# --- Local secrets and cluster access (never commit) ---------------------
+.env
+.env.*
+kubeconfig
+*.kubeconfig
+.kube/
+credentials/values/
+*.p12
+*.pfx
+
+# Real certificates/keys fetched from a cluster for local tests
+*.local.pem
+*.local.key
+local-certs/
+
+# NOT ignored on purpose (required by `oc apply -k`, contain no real secrets):
+#   demo/config/app/fake-cert.pem, fake-key.pem
+#   config_for_ztwi/*/app/forged-cert.pem, forged-key.pem
+#   -> deliberately FAKE, self-signed test badges, not issued by SPIRE, they open nothing.
+#   config_for_ztwi/cluster.env -> only domain names, namespaces and timeouts.
+
+# --- Backups written by fix/rollback scripts ------------------------------
+backup-*/
+
+# --- OS and editor files --------------------------------------------------
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
